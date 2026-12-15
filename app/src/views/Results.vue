@@ -10,7 +10,7 @@
 
             <v-list class="resultsTable">
                 <ResultRow
-                    v-for="(result, index) in lastResults"
+                    v-for="(result, index) in displayedResults"
                     :key="getResultKey(result, `local-${index}`)"
                     :setting="result.setting || {}"
                     :display-name="result.display_name || result.displayName || ''"
@@ -26,7 +26,8 @@
                 class="external-results"
             >
                 <h2 class="my-2">
-                    Additional matches from Abctransposer
+                    Additional matches from
+                    <span class="external-source-name">Abctransposer</span>
                 </h2>
 
                 <p
@@ -41,7 +42,7 @@
                     class="resultsTable"
                 >
                     <ResultRow
-                        v-for="(result, index) in externalResults"
+                        v-for="(result, index) in displayedExternalResults"
                         :key="getResultKey(result, `external-${index}`)"
                         :setting="result.setting || {}"
                         :display-name="result.display_name || result.displayName || ''"
@@ -74,7 +75,7 @@
                     class="resultsTable"
                 >
                     <ResultRow
-                        v-for="(result, index) in folkwikiResults"
+                        v-for="(result, index) in displayedFolkwikiResults"
                         :key="getResultKey(result, `folkwiki-${index}`)"
                         :setting="result.setting || {}"
                         :display-name="result.display_name || result.displayName || ''"
@@ -110,7 +111,8 @@
                 class="external-results"
             >
                 <h2 class="my-2">
-                    Additional matches from Abctransposer
+                    Additional matches from
+                    <span class="external-source-name">Abctransposer</span>
                 </h2>
 
                 <p
@@ -125,7 +127,7 @@
                     class="resultsTable"
                 >
                     <ResultRow
-                        v-for="(result, index) in externalResults"
+                        v-for="(result, index) in displayedExternalResults"
                         :key="getResultKey(result, `external-${index}`)"
                         :setting="result.setting || {}"
                         :display-name="result.display_name || result.displayName || ''"
@@ -158,7 +160,7 @@
                     class="resultsTable"
                 >
                     <ResultRow
-                        v-for="(result, index) in folkwikiResults"
+                        v-for="(result, index) in displayedFolkwikiResults"
                         :key="getResultKey(result, `folkwiki-${index}`)"
                         :setting="result.setting || {}"
                         :display-name="result.display_name || result.displayName || ''"
@@ -216,23 +218,37 @@ export default {
                 : [],
             lastContour: store.state.lastContour,
 
-            // Do not create nested search iframes if this view is itself
+            // Do not create nested search if this view is itself
             // embedded in another application.
             isEmbedded: window.parent !== window,
 
-            // Existing Abctransposer search state.
+            // Abctransposer search state.
             externalResults: [],
             externalSearchError: '',
             transposerReady: false,
             transposerRequestId: null,
             folkwikiResultsReady: false,
 
-            // Separate Folkwiki search state.
+            // Folkwiki search state.
             folkwikiResults: [],
             folkwikiSearchError: '',
             folkwikiReady: false,
             folkwikiRequestId: null,
         };
+    },
+
+    computed: {
+        displayedResults() {
+            return this.lastResults.slice(0, 3);
+        },
+
+        displayedExternalResults() {
+            return this.externalResults.slice(0, 3);
+        },
+
+        displayedFolkwikiResults() {
+            return this.folkwikiResults.slice(0, 3);
+        },
     },
 
     watch: {
@@ -597,6 +613,10 @@ export default {
 
 .external-results {
     margin-top: 2rem;
+}
+
+.external-source-name {
+    color: #d4135b;
 }
 
 .external-error {
