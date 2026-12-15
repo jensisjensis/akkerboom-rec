@@ -60,7 +60,8 @@
                 class="external-results"
             >
                 <h2 class="my-2">
-                    Additional matches from Folkwiki
+                    Additional matches from
+                    <span class="external-source-name">Folkwiki</span>
                 </h2>
 
                 <p
@@ -145,7 +146,8 @@
                 class="external-results"
             >
                 <h2 class="my-2">
-                    Additional matches from Folkwiki
+                    Additional matches from
+                    <span class="external-source-name">Folkwiki</span>
                 </h2>
 
                 <p
