@@ -18,7 +18,7 @@
             />
 
             <p class="drop-hint">
-                MP3 hierher ziehen oder Mikrofonsymbol anklicken
+                or drag &amp; drop audio-file
             </p>
         </div>
 
@@ -26,7 +26,7 @@
             id="audio-upload"
             ref="fileUpload"
             type="file"
-            accept=".mp3,audio/mpeg,audio/*"
+            accept="audio/*,.mp3,.wav,.ogg,.oga,.opus,.m4a,.aac,.flac,.wma,.aiff,.aif,.webm,.3gp"
             style="display: none"
             @change="audioFileChanged"
         >
@@ -404,14 +404,20 @@ export default {
                 return;
             }
 
+            const audioExtensions =
+                /\.(mp3|wav|ogg|oga|opus|m4a|aac|flac|wma|aiff|aif|webm|3gp)$/i;
+
             const isAudioFile =
-                (typeof file.type === 'string' &&
-                    file.type.startsWith('audio/')) ||
-                /\.mp3$/i.test(file.name || '');
+                (
+                    typeof file.type === 'string' &&
+                    file.type.startsWith('audio/')
+                ) ||
+                audioExtensions.test(file.name || '');
 
             if (!isAudioFile) {
                 this.snackbar = true;
-                this.snackbarText = 'Please drop an audio file, such as an MP3.';
+                this.snackbarText =
+                    'Please drop an audio file, such as an MP3 or WAV.';
                 return;
             }
 
@@ -459,9 +465,8 @@ export default {
 
                 await ffBackend.submitFilledBuffer();
 
-                // Die Transkriptionssuche sortiert ihre Treffer nach
-                // Plausibilität. Für den Datei-Upload wird nur der
-                // bestbewertete Treffer auf der Ergebnisseite angezeigt.
+                // Für Datei-Uploads wird bei deaktiviertem Advanced-Modus
+                // nur der bestbewertete Treffer auf der Ergebnisseite gezeigt.
                 if (
                     !store.userSettings.advancedMode &&
                     Array.isArray(store.state.lastResults)
@@ -473,7 +478,8 @@ export default {
                 console.error(error);
                 this.snackbar = true;
                 this.snackbarText =
-                    error.message || 'The audio file could not be processed.';
+                    error.message ||
+                    'The audio file could not be processed.';
             } finally {
                 if (audioUrl) {
                     URL.revokeObjectURL(audioUrl);
@@ -514,7 +520,7 @@ export default {
 }
 
 .drop-hint {
-    margin: -1rem 0 1rem;
+    margin: -4px 0 1rem;
     text-align: center;
     color: #666;
     font-size: 0.9rem;
