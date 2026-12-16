@@ -520,7 +520,7 @@ export default {
 }
 
 .drop-hint {
-    margin: -4px 0 1rem;
+    margin: 6px 0 1rem;
     text-align: center;
     color: #666;
     font-size: 0.9rem;
