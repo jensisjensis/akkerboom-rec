@@ -93,6 +93,69 @@ const ALLOWED_PARENT_ORIGINS = [
     'https://jensisjensis.github.io',
 ];
 
+/**
+ * Vereinheitlicht Schreibweisen für den Namensvergleich.
+ *
+ * Akzentzeichen werden entfernt, damit zum Beispiel å/ä/a
+ * beim Vergleich gleich behandelt werden. Weitere Zeichen werden
+ * explizit umgeschrieben, wenn NFD sie nicht in Grundzeichen zerlegt.
+ */
+function normalizeNameSearch(value) {
+    return String(value || '')
+        .toLocaleLowerCase('de')
+        .replace(/[æœøßðþđł]/g, (character) => ({
+            æ: 'ae',
+            œ: 'oe',
+            ø: 'o',
+            ß: 'ss',
+            ð: 'd',
+            þ: 'th',
+            đ: 'd',
+            ł: 'l',
+        }[character]))
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+}
+
+function escapeRegExp(value) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Vergleicht einen Suchbegriff ausschließlich mit einem Namensfeld.
+ *
+ * Kennungen wie A1 und A-1 gelten als gleich. Die Kennung muss
+ * vollständig abgegrenzt sein, damit A-1 nicht A-10 oder A-11 trifft.
+ * Andere Suchbegriffe werden als Teilstring im Namen gesucht.
+ */
+function matchesNameField(name, query) {
+    const normalizedName = normalizeNameSearch(name);
+    const normalizedQuery = normalizeNameSearch(query).trim();
+
+    if (!normalizedName || !normalizedQuery) {
+        return false;
+    }
+
+    const codeMatch = normalizedQuery.match(/^([a-z]+)-?(\d+)$/);
+
+    if (codeMatch) {
+        const letters = escapeRegExp(codeMatch[1]);
+        const digits = escapeRegExp(codeMatch[2]);
+
+        // Bindestrich in der gespeicherten Kennung ist optional:
+        // A1 und A-1 stimmen überein, A-10 aber nicht.
+        const codePattern = new RegExp(
+            `(^|[^a-z0-9])${letters}-?${digits}(?=$|[^a-z0-9])`,
+        );
+
+        return codePattern.test(normalizedName);
+    }
+
+    // Namenssuche als Teilstring, z. B. „Malung“ in
+    // „A-1 Malungs brudmarsch“.
+    return normalizedName.includes(normalizedQuery);
+}
+
 export default {
     name: 'SearchView',
 
@@ -176,7 +239,7 @@ export default {
                 this.runAbctransposerContourQuery(request);
             });
 
-            // Die bestehende URL-basierte Suche beibehalten.
+            // Die bestehende URL-basierte Kontursuche beibehalten.
             this.runUrlContourQuery();
         },
 
@@ -348,18 +411,68 @@ export default {
             }
         },
 
-        nameQuery() {
-            if (this.textQuery.length < 2) {
+        /**
+         * Holt den tatsächlichen Namenswert eines Suchtreffers.
+         * Aliase werden absichtlich nicht einbezogen.
+         */
+        getResultName(result) {
+            if (!result || typeof result !== 'object') {
+                return '';
+            }
+
+            const setting =
+                result.setting && typeof result.setting === 'object'
+                    ? result.setting
+                    : {};
+
+            return (
+                result.display_name ||
+                result.displayName ||
+                setting.name ||
+                setting.title ||
+                ''
+            );
+        },
+
+        async nameQuery() {
+            const query = this.textQuery.trim();
+
+            if (query.length < 2) {
                 this.snackbar = true;
                 this.snackbarText = 'The search query is too short';
                 return;
             }
 
-            ffBackend.runNameQuery(this.textQuery).then((results) => {
-                store.state.lastResults = results;
+            try {
+                const results = await ffBackend.runNameQuery(query);
+                const allResults = Array.isArray(results)
+                    ? results
+                    : [];
+
+                console.log(
+                    '[Name search] raw result names:',
+                    allResults.map((result) => this.getResultName(result)),
+                );
+
+                const exactNameResults = allResults.filter((result) =>
+                    matchesNameField(this.getResultName(result), query),
+                );
+
+                store.state.lastResults = exactNameResults;
                 this.$router.push({ name: 'results' });
                 eventBus.$emit('childViewActivated');
-            });
+
+                if (!exactNameResults.length) {
+                    this.snackbar = true;
+                    this.snackbarText =
+                        `No exact name match found for "${query}"`;
+                }
+            } catch (error) {
+                console.error('[Name search] failed:', error);
+                this.snackbar = true;
+                this.snackbarText =
+                    error.message || 'The name search failed';
+            }
         },
 
         placeholderMethod() {
