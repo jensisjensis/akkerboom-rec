@@ -6,7 +6,7 @@ const version = packageJson.version || '';
 
 module.exports = {
     publicPath: process.env.NODE_ENV === 'production'
-        ? '/spillefolk-rec/'
+        ? '/akkerboom-rec/'
         : '/',
 
     transpileDependencies: ['vuetify'],
@@ -28,7 +28,7 @@ module.exports = {
     },
 
     pwa: {
-        name: 'Spillefolk - search by recording',
+        name: 'Akkerboom - search by recording',
         theme_color: '#055581',
         background_color: '#055581',
     },

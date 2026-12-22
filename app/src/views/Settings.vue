@@ -41,14 +41,14 @@
         >
             <h1>Download</h1>
             <p>
-                Spillefolk - search by recording is a "Web App", which means it installs onto your
+                Akkerboom - search by recording is a "Web App", which means it installs onto your
                 Home Screen just like any other app.
             </p>
             <p
                 v-if="isPWA"
                 align="center"
             >
-                Spillefolk - search by recording is installed <v-icon class="pb-1 Installed">
+                Akkerboom - search by recording is installed <v-icon class="pb-1 Installed">
                     {{ icons.checkCircle }}
                 </v-icon>
             </p>
@@ -79,7 +79,7 @@
                     <li>
                         Tap <v-icon class="pb-1">
                             {{ icons.installMobile }}
-                        </v-icon> "Install Spillefolk - search by recording?"
+                        </v-icon> "Install Akkerboom - search by recording?"
                     </li>
                 </ul>
             </p>
@@ -94,7 +94,7 @@
                 </ul>
             </p>
             <p v-else>
-                To install Spillefolk - search by recording, navigate to the settings of your browser
+                To install Akkerboom - search by recording, navigate to the settings of your browser
                 and select "Add to Home Screen" or "Install App".
             </p>
         </v-card>

@@ -17,7 +17,7 @@
                     :aliases="Array.isArray(result.aliases) ? result.aliases : []"
                     :setting-i-d="getSettingID(result)"
                     :score="result.score"
-                    source="spillefolk"
+                    source="akkerboom"
                 />
             </v-list>
 
@@ -424,7 +424,7 @@ export default {
                     url: settingID
                         ? tuneUrl(String(settingID))
                         : '',
-                    source: 'spillefolk',
+                    source: 'akkerboom',
                 };
             });
         },

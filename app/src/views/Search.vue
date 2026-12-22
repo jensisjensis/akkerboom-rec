@@ -1,7 +1,7 @@
 <template>
     <div class="search">
         <router-link to="/" class="search-title">
-            Spillefolk - search by recording
+            Akkerboom - search by recording
         </router-link>
 
         <div
@@ -137,7 +137,7 @@ export default {
             eventBus.$on('indexLoaded', this.onIndexLoaded);
         }
 
-        // Den einbettenden Parent informieren, dass Spillefolk
+        // Den einbettenden Parent informieren, dass Akkerboom
         // Kontur-Suchanfragen entgegennehmen kann.
         if (window.parent !== window) {
             ALLOWED_PARENT_ORIGINS.forEach((origin) => {
@@ -284,7 +284,7 @@ export default {
                 const errorMessage =
                     error && error.message
                         ? error.message
-                        : 'Spillefolk contour search failed';
+                        : 'Akkerboom contour search failed';
 
                 console.error(
                     '[Parent iframe] contour search failed:',

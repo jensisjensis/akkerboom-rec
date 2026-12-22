@@ -10,19 +10,19 @@
             <v-icon class="WarningIcon px-3">
                 {{ icons.alertCircle }}
             </v-icon>
-            <span>The original project is at <a href="https://jensisjensis.github.io/spillefolk-rec/">https://jensisjensis.github.io/spillefolk-rec/</a></span> 
+            <span>The original project is at <a href="https://jensisjensis.github.io/akkerboom-rec/">https://jensisjensis.github.io/akkerboom-rec/</a></span> 
         </v-card>
         <v-card class="pa-5 my-2">
             <h1>About</h1>
             <p>
-                <em>Spillefolk - search by recording</em> is a fork of <a href="https://jensisjensis.github.io/folkwiki-rec/" target="_blank">Folkwiki - Search by recording</a> which searches the website <a href="http://www.folkwiki.se" target="_blank">folkwiki.se</a> database, which contains tunes in the abc format.
+                <em>Akkerboom - search by recording</em> is a fork of <a href="https://jensisjensis.github.io/spillefolk-rec/" target="_blank">Spillefolk - Search by recording</a> which searches the website <a href="https://www.spillefolk.dk" target="_blank">spillefolk.dk</a> database, which contains tunes in the abc format.
             </p>
             <p>
-                My version has been adapted for the use with the Danish site for traditional music from Scandinavia <a href="https://www.spillefolk.dk/nodesamling/listnode.php">spillefolk.dk</a>. 
+                My version has been adapted for the use with the German tune collection from Akkerboom Spelmanslag <a href="https://lag-tanz-sh.de/akkerboom/inhalt.htm">Akkerboom Spelmanslag</a>. 
             
             </p>
             <p>
-                For the folkwiki website I used the original code from <a href="https://github.com/davidfm/eso-que-ye/tree/main">Eso Qué Ye</a> which was based on is <a href="https://folkfriend.app" target="_blank">FolkFriend</a>,
+                For the akkerboom-rec website I used the original code from <a href="https://github.com/davidfm/eso-que-ye/tree/main">Eso Qué Ye</a> which was based on is <a href="https://folkfriend.app" target="_blank">FolkFriend</a>,
                 originally developed by <a href="https://github.com/TomWyllie" target="_blank">Tom Wyllie</a>,
                 who deserves all the credit for the recognition engine, the architecture,
                 and the original application. If you play Irish or other folk music traditions,
@@ -30,7 +30,7 @@
             </p>
             <p>
                 This project is licensed under <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank">GPL-3.0</a>.
-                The source code is available on <a href="https://github.com/jensisjensis/spillefolk-rec" target="_blank">GitHub</a>.
+                The source code is available on <a href="https://github.com/jensisjensis/akkerboom-rec" target="_blank">GitHub</a>.
             </p>
         </v-card>
         <p class="AppInfo">
