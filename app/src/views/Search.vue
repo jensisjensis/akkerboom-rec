@@ -81,6 +81,7 @@ import ffBackend from '@/services/backend';
 import audioService from '@/services/audio';
 import store from '@/services/store';
 import eventBus from '@/eventBus';
+import { tuneUrl } from '@/js/tuneUrl';
 import {
     mdiMagnify,
     mdiTimerOutline,
@@ -319,19 +320,82 @@ export default {
             this.runAbctransposerContourQuery(request);
         },
 
+        /**
+         * Entspricht der Linklogik aus Akkerbooms ResultRow:
+         * Eine übergebene URL hat Vorrang, sonst wird tuneUrl()
+         * mit der Tune-ID aufgerufen.
+         */
+        getAkkerboomResultUrl(result) {
+            if (!result || typeof result !== 'object') {
+                return null;
+            }
+
+            const setting =
+                result.setting && typeof result.setting === 'object'
+                    ? result.setting
+                    : {};
+
+            const directUrl =
+                result.resultUrl ||
+                result.result_url ||
+                result.url ||
+                result.externalUrl ||
+                result.external_url ||
+                result.pageUrl ||
+                result.page_url ||
+                setting.url ||
+                setting.externalUrl ||
+                setting.external_url ||
+                setting.pageUrl ||
+                setting.page_url;
+
+            if (typeof directUrl === 'string' && directUrl.trim()) {
+                return directUrl.trim();
+            }
+
+            // Entspricht ResultRow: settingID || setting.tune_id
+            const tuneID =
+                result.settingID ||
+                result.setting_id ||
+                setting.tune_id ||
+                null;
+
+            if (tuneID === null || tuneID === '') {
+                return null;
+            }
+
+            return tuneUrl(String(tuneID));
+        },
+
         async runAbctransposerContourQuery(request) {
             try {
-                const results = await ffBackend.runTranscriptionQuery(
-                    request.contour,
-                );
+                const backendResults =
+                    await ffBackend.runTranscriptionQuery(
+                        request.contour,
+                    );
+
+                const results = (
+                    Array.isArray(backendResults)
+                        ? backendResults
+                        : []
+                ).map((result) => {
+                    const url = this.getAkkerboomResultUrl(result);
+
+                    return {
+                        ...result,
+                        source: 'akkerboom',
+                        ...(url ? { url } : {}),
+                    };
+                });
 
                 console.log(
                     '[Parent iframe] contour search completed:',
                     {
                         requestId: request.requestId,
-                        resultCount: Array.isArray(results)
-                            ? results.length
-                            : 0,
+                        resultCount: results.length,
+                        resultUrlsFound: results.filter(
+                            (result) => Boolean(result.url),
+                        ).length,
                     },
                 );
 
