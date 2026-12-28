@@ -24,17 +24,23 @@
             </v-list>
 
             <template v-else>
-                <div
-                    v-if="lastContour != null"
-                    class="contour-debug"
-                >
-                    <strong>Contour (Debug):</strong>
-                    <pre>{{ lastContour }}</pre>
-                </div>
-
-                <p>
-                    Record audio to search the melody database.
+                <p v-if="lastSearchType === 'name'">
+                    No local name matches found for "{{ lastNameQuery }}".
                 </p>
+
+                <template v-else>
+                    <div
+                        v-if="lastContour != null"
+                        class="contour-debug"
+                    >
+                        <strong>Contour (Debug):</strong>
+                        <pre>{{ lastContour }}</pre>
+                    </div>
+
+                    <p>
+                        Record audio to search the melody database.
+                    </p>
+                </template>
             </template>
 
             <section
@@ -143,7 +149,7 @@
         <iframe
             v-if="!isEmbedded"
             ref="transposerFrame"
-            title="Abctransposer contour search"
+            title="Abctransposer search"
             src="https://www.abctransposer.de/mic.html"
             class="hidden-search-frame"
             tabindex="-1"
@@ -196,6 +202,12 @@ export default {
                 ? store.state.lastResults
                 : [],
             lastContour: store.state.lastContour,
+            lastSearchType: store.state.lastSearchType === 'name'
+                ? 'name'
+                : 'contour',
+            lastNameQuery: typeof store.state.lastNameQuery === 'string'
+                ? store.state.lastNameQuery
+                : '',
 
             // Keine verschachtelten Such-iframes erzeugen, wenn diese
             // Anwendung selbst in eine andere Seite eingebettet ist.
@@ -525,15 +537,25 @@ export default {
 
             if (message.type === 'folkwiki:ready') {
                 this.transposerReady = true;
-                this.sendContourToTransposer();
+                this.sendSearchToTransposer();
                 return;
             }
 
             if (!this.transposerRequestId) return;
             if (message.requestId !== this.transposerRequestId) return;
 
+            const expectedResultsType =
+                this.lastSearchType === 'name'
+                    ? 'abctransposer:name-results'
+                    : 'folkwiki:results';
+
+            const expectedErrorType =
+                this.lastSearchType === 'name'
+                    ? 'abctransposer:name-error'
+                    : 'folkwiki:error';
+
             if (
-                message.type === 'folkwiki:results' &&
+                message.type === expectedResultsType &&
                 Array.isArray(message.results)
             ) {
                 this.externalResults = message.results;
@@ -541,7 +563,7 @@ export default {
                 return;
             }
 
-            if (message.type === 'folkwiki:error') {
+            if (message.type === expectedErrorType) {
                 this.externalSearchError =
                     message.error || 'Abctransposer search failed';
             }
@@ -650,14 +672,17 @@ export default {
             );
         },
 
-        sendContourToTransposer() {
+        sendSearchToTransposer() {
             if (!this.transposerReady) return;
             if (this.transposerRequestId) return;
 
-            if (
-                typeof this.lastContour !== 'string' ||
-                !this.lastContour.trim()
-            ) {
+            const isNameSearch = this.lastSearchType === 'name';
+
+            const query = isNameSearch
+                ? this.lastNameQuery
+                : this.lastContour;
+
+            if (typeof query !== 'string' || !query.trim()) {
                 return;
             }
 
@@ -667,17 +692,27 @@ export default {
             this.transposerRequestId =
                 `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-            frame.contentWindow.postMessage(
-                {
+            const message = isNameSearch
+                ? {
+                    type: 'akkerboom:name-search',
+                    requestId: this.transposerRequestId,
+                    query: query.trim(),
+                }
+                : {
                     type: 'folkwiki:search',
                     requestId: this.transposerRequestId,
-                    contour: this.lastContour.trim(),
-                },
+                    contour: query.trim(),
+                };
+
+            frame.contentWindow.postMessage(
+                message,
                 TRANSPOSER_ORIGIN,
             );
         },
 
         sendContourToFolkwiki() {
+            // Für Folkwiki ist hier bisher nur die Kontursuche verbunden.
+            if (this.lastSearchType !== 'contour') return;
             if (!this.folkwikiReady) return;
             if (this.folkwikiRequestId) return;
 
@@ -705,6 +740,8 @@ export default {
         },
 
         sendContourToSpillefolk() {
+            // Für Spillefolk ist hier bisher nur die Kontursuche verbunden.
+            if (this.lastSearchType !== 'contour') return;
             if (!this.spillefolkReady) return;
             if (this.spillefolkRequestId) return;
 

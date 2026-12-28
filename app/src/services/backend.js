@@ -129,7 +129,11 @@ class FFBackend {
     async submitFilledBuffer() {
         let t0 = performance.now();
         const contour = await this.transcribePCMBuffer();
+
+        store.state.lastSearchType = 'contour';
+        store.state.lastNameQuery = '';
         store.state.lastContour = contour;
+
         let tEnd = performance.now();
 
         console.debug('contour', contour);

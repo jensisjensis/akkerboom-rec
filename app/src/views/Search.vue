@@ -466,7 +466,11 @@ export default {
                     contour,
                 );
 
+                store.state.lastSearchType = 'contour';
+                store.state.lastNameQuery = '';
+                store.state.lastContour = contour;
                 store.state.lastResults = results;
+
                 this.$router.push({ name: 'results' });
                 eventBus.$emit('childViewActivated');
             } catch (error) {
@@ -524,7 +528,11 @@ export default {
                     matchesNameField(this.getResultName(result), query),
                 );
 
+                store.state.lastSearchType = 'name';
+                store.state.lastNameQuery = query;
+                store.state.lastContour = null;
                 store.state.lastResults = exactNameResults;
+
                 this.$router.push({ name: 'results' });
                 eventBus.$emit('childViewActivated');
 

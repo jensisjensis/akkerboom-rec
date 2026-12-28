@@ -23,6 +23,8 @@ class Store {
             indexLoaded: false,
             lastResults: [],
             lastContour: null,
+            lastSearchType: 'contour',
+            lastNameQuery: '',
             lastTimer: null,
             backendVersion: 'not loaded',
             tuneIndexVersion: 'not loaded'
