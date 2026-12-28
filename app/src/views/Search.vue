@@ -97,13 +97,15 @@ const ALLOWED_PARENT_ORIGINS = [
 /**
  * Vereinheitlicht Schreibweisen für den Namensvergleich.
  *
- * Akzentzeichen werden entfernt, damit zum Beispiel å/ä/a
- * beim Vergleich gleich behandelt werden. Weitere Zeichen werden
- * explizit umgeschrieben, wenn NFD sie nicht in Grundzeichen zerlegt.
+ * Apostrophe werden entfernt, damit zum Beispiel
+ * „Malung's Brudmarsch“ und „Malungs Brudmarsch“ übereinstimmen.
+ * Akzentzeichen werden ebenfalls entfernt, damit zum Beispiel
+ * å/ä/a beim Vergleich gleich behandelt werden.
  */
 function normalizeNameSearch(value) {
     return String(value || '')
         .toLocaleLowerCase('de')
+        .replace(/['’‘ʼ]/g, '')
         .replace(/[æœøßðþđł]/g, (character) => ({
             æ: 'ae',
             œ: 'oe',
