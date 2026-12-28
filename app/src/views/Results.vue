@@ -240,6 +240,10 @@ export default {
         },
 
         displayedExternalResults() {
+            if (this.lastSearchType === 'name') {
+                return this.externalResults;
+            }
+
             return this.externalResults.slice(0, 3);
         },
 
