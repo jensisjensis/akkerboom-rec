@@ -94,14 +94,6 @@ const ALLOWED_PARENT_ORIGINS = [
     'https://jensisjensis.github.io',
 ];
 
-/**
- * Vereinheitlicht Schreibweisen für den Namensvergleich.
- *
- * Apostrophe werden entfernt, damit zum Beispiel
- * „Malung's Brudmarsch“ und „Malungs Brudmarsch“ übereinstimmen.
- * Akzentzeichen werden ebenfalls entfernt, damit zum Beispiel
- * å/ä/a beim Vergleich gleich behandelt werden.
- */
 function normalizeNameSearch(value) {
     return String(value || '')
         .toLocaleLowerCase('de')
@@ -125,7 +117,7 @@ function escapeRegExp(value) {
 }
 
 /**
- * Vergleicht einen Suchbegriff ausschließlich mit einem Namensfeld.
+ * Vergleicht einen Suchbegriff mit einem Namensfeld.
  *
  * Kennungen wie A1 und A-1 gelten als gleich. Die Kennung muss
  * vollständig abgegrenzt sein, damit A-1 nicht A-10 oder A-11 trifft.
@@ -145,8 +137,6 @@ function matchesNameField(name, query) {
         const letters = escapeRegExp(codeMatch[1]);
         const digits = escapeRegExp(codeMatch[2]);
 
-        // Bindestrich in der gespeicherten Kennung ist optional:
-        // A1 und A-1 stimmen überein, A-10 aber nicht.
         const codePattern = new RegExp(
             `(^|[^a-z0-9])${letters}-?${digits}(?=$|[^a-z0-9])`,
         );
@@ -154,9 +144,36 @@ function matchesNameField(name, query) {
         return codePattern.test(normalizedName);
     }
 
-    // Namenssuche als Teilstring, z. B. „Malung“ in
-    // „A-1 Malungs brudmarsch“.
     return normalizedName.includes(normalizedQuery);
+}
+
+function getResultNames(result) {
+    if (!result || typeof result !== 'object') {
+        return [];
+    }
+
+    const setting =
+        result.setting && typeof result.setting === 'object'
+            ? result.setting
+            : {};
+
+    return [
+        result.display_name,
+        result.displayName,
+        setting.name,
+        setting.title,
+        ...(Array.isArray(result.aliases) ? result.aliases : []),
+    ].filter(
+        (name) =>
+            typeof name === 'string' &&
+            name.trim(),
+    );
+}
+
+function matchesNameResult(result, query) {
+    return getResultNames(result).some((name) =>
+        matchesNameField(name, query),
+    );
 }
 
 export default {
@@ -189,7 +206,7 @@ export default {
     created() {
         eventBus.$emit('parentViewActivated');
 
-        // Den Listener registrieren, bevor das Ready-Signal gesendet wird.
+        // Den Listener registrieren, bevor Ready-Signale gesendet werden.
         window.addEventListener(
             'message',
             this.handleAbctransposerMessage,
@@ -203,13 +220,20 @@ export default {
             eventBus.$on('indexLoaded', this.onIndexLoaded);
         }
 
-        // Den einbettenden Parent informieren, dass Akkerboom
-        // Kontur-Suchanfragen entgegennehmen kann.
         if (window.parent !== window) {
             ALLOWED_PARENT_ORIGINS.forEach((origin) => {
+                // Bestehendes Ready-Signal für die Kontursuche.
                 window.parent.postMessage(
                     {
                         type: 'folkwiki:ready-for-abctransposer-search',
+                    },
+                    origin,
+                );
+
+                // Quellenspezifisches Ready-Signal für den Parent.
+                window.parent.postMessage(
+                    {
+                        type: 'akkerboom:ready-for-search',
                     },
                     origin,
                 );
@@ -232,14 +256,17 @@ export default {
             this.indexLoaded = true;
             eventBus.$off('indexLoaded', this.onIndexLoaded);
 
-            // Anfragen abarbeiten, die vor dem Laden des Suchindex ankamen.
             const pendingMessages =
                 this.pendingAbctransposerMessages.slice();
 
             this.pendingAbctransposerMessages = [];
 
             pendingMessages.forEach((request) => {
-                this.runAbctransposerContourQuery(request);
+                if (request.type === 'name') {
+                    this.runAbctransposerNameQuery(request);
+                } else {
+                    this.runAbctransposerContourQuery(request);
+                }
             });
 
             // Die bestehende URL-basierte Kontursuche beibehalten.
@@ -267,59 +294,57 @@ export default {
                 return;
             }
 
-            if (message.type !== 'abctransposer:search') {
-                return;
-            }
-
             if (
                 typeof message.requestId !== 'string' ||
                 !message.requestId
             ) {
-                console.warn(
-                    '[Parent iframe] search request has no requestId',
-                    message,
-                );
                 return;
             }
 
-            if (
-                typeof message.contour !== 'string' ||
-                !message.contour.trim()
-            ) {
-                console.warn(
-                    '[Parent iframe] search request has no contour',
-                    message,
-                );
+            let request;
+
+            if (message.type === 'abctransposer:search') {
+                if (
+                    typeof message.contour !== 'string' ||
+                    !message.contour.trim()
+                ) {
+                    return;
+                }
+
+                request = {
+                    type: 'contour',
+                    requestId: message.requestId,
+                    contour: message.contour.trim(),
+                    origin: event.origin,
+                };
+            } else if (message.type === 'akkerboom:name-search') {
+                if (
+                    typeof message.query !== 'string' ||
+                    !message.query.trim()
+                ) {
+                    return;
+                }
+
+                request = {
+                    type: 'name',
+                    requestId: message.requestId,
+                    query: message.query.trim(),
+                    origin: event.origin,
+                };
+            } else {
                 return;
             }
-
-            const request = {
-                requestId: message.requestId,
-                contour: message.contour.trim(),
-                origin: event.origin,
-            };
-
-            console.log(
-                '[Parent iframe] contour search request received:',
-                {
-                    requestId: request.requestId,
-                    contourLength: request.contour.length,
-                    indexLoaded: this.indexLoaded,
-                },
-            );
 
             if (!this.indexLoaded) {
                 this.pendingAbctransposerMessages.push(request);
-
-                console.log(
-                    '[Parent iframe] request queued until index is loaded',
-                    request.requestId,
-                );
-
                 return;
             }
 
-            this.runAbctransposerContourQuery(request);
+            if (request.type === 'name') {
+                this.runAbctransposerNameQuery(request);
+            } else {
+                this.runAbctransposerContourQuery(request);
+            }
         },
 
         /**
@@ -355,7 +380,6 @@ export default {
                 return directUrl.trim();
             }
 
-            // Entspricht ResultRow: settingID || setting.tune_id
             const tuneID =
                 result.settingID ||
                 result.setting_id ||
@@ -390,17 +414,6 @@ export default {
                     };
                 });
 
-                console.log(
-                    '[Parent iframe] contour search completed:',
-                    {
-                        requestId: request.requestId,
-                        resultCount: results.length,
-                        resultUrlsFound: results.filter(
-                            (result) => Boolean(result.url),
-                        ).length,
-                    },
-                );
-
                 window.parent.postMessage(
                     {
                         type: 'abctransposer:results',
@@ -410,24 +423,58 @@ export default {
                     request.origin,
                 );
             } catch (error) {
-                const errorMessage =
-                    error && error.message
-                        ? error.message
-                        : 'Akkerboom contour search failed';
-
-                console.error(
-                    '[Parent iframe] contour search failed:',
-                    {
-                        requestId: request.requestId,
-                        error: errorMessage,
-                    },
-                );
-
                 window.parent.postMessage(
                     {
                         type: 'abctransposer:error',
                         requestId: request.requestId,
-                        error: errorMessage,
+                        error: error && error.message
+                            ? error.message
+                            : 'Akkerboom contour search failed',
+                    },
+                    request.origin,
+                );
+            }
+        },
+
+        async runAbctransposerNameQuery(request) {
+            try {
+                const backendResults =
+                    await ffBackend.runNameQuery(request.query);
+
+                const results = (
+                    Array.isArray(backendResults)
+                        ? backendResults
+                        : []
+                )
+                    .filter((result) =>
+                        matchesNameResult(result, request.query),
+                    )
+                    .map((result) => {
+                        const url = this.getAkkerboomResultUrl(result);
+
+                        return {
+                            ...result,
+                            source: 'akkerboom',
+                            ...(url ? { url } : {}),
+                        };
+                    });
+
+                window.parent.postMessage(
+                    {
+                        type: 'akkerboom:name-results',
+                        requestId: request.requestId,
+                        results,
+                    },
+                    request.origin,
+                );
+            } catch (error) {
+                window.parent.postMessage(
+                    {
+                        type: 'akkerboom:name-error',
+                        requestId: request.requestId,
+                        error: error && error.message
+                            ? error.message
+                            : 'Akkerboom name search failed',
                     },
                     request.origin,
                 );
@@ -483,7 +530,7 @@ export default {
 
         /**
          * Holt den tatsächlichen Namenswert eines Suchtreffers.
-         * Aliase werden absichtlich nicht einbezogen.
+         * Aliase werden bei der lokalen Suche nicht verwendet.
          */
         getResultName(result) {
             if (!result || typeof result !== 'object') {
@@ -518,11 +565,6 @@ export default {
                 const allResults = Array.isArray(results)
                     ? results
                     : [];
-
-                console.log(
-                    '[Name search] raw result names:',
-                    allResults.map((result) => this.getResultName(result)),
-                );
 
                 const exactNameResults = allResults.filter((result) =>
                     matchesNameField(this.getResultName(result), query),
