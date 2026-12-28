@@ -159,7 +159,7 @@
         <iframe
             v-if="!isEmbedded"
             ref="folkwikiFrame"
-            title="Folkwiki contour search"
+            title="Folkwiki search"
             src="https://jensisjensis.github.io/folkwiki-rec/"
             class="hidden-search-frame"
             tabindex="-1"
@@ -169,7 +169,7 @@
         <iframe
             v-if="!isEmbedded"
             ref="spillefolkFrame"
-            title="Spillefolk contour search"
+            title="Spillefolk search"
             src="https://jensisjensis.github.io/spillefolk-rec/"
             class="hidden-search-frame"
             tabindex="-1"
@@ -256,6 +256,10 @@ export default {
         },
 
         displayedSpillefolkResults() {
+            if (this.lastSearchType === 'name') {
+                return this.spillefolkResults;
+            }
+
             return this.spillefolkResults.slice(0, 3);
         },
     },
@@ -444,7 +448,7 @@ export default {
                 }
             }
 
-            // Derselbe quellenspezifische ID-Fallback wie in Folkwiki.
+            // Bestehenden quellenspezifischen ID-Fallback beibehalten.
             const settingID =
                 result.settingID !== undefined &&
                 result.settingID !== null
@@ -646,37 +650,80 @@ export default {
         handleSpillefolkMessage(event) {
             const frame = this.$refs.spillefolkFrame;
 
-            // Nicht nur die gemeinsame GitHub-Pages-Origin prüfen,
-            // sondern auch das konkrete Spillefolk-iframe.
+            // Folkwiki und Spillefolk teilen dieselbe Origin.
+            // Deshalb zusätzlich das konkrete iframe-Fenster prüfen.
             if (event.origin !== SPILLEFOLK_ORIGIN) return;
             if (!frame || event.source !== frame.contentWindow) return;
 
             const message = event.data;
+
             if (!message || typeof message !== 'object') return;
 
-            // Spillefolk verwendet das vorhandene Folkwiki-Protokoll.
+            console.log(
+                '[Akkerboom → Spillefolk] Nachricht empfangen:',
+                {
+                    type: message.type,
+                    requestId: message.requestId,
+                    resultCount: Array.isArray(message.results)
+                        ? message.results.length
+                        : null,
+                    error: message.error,
+                },
+            );
+
+            // Den bestehenden Ready-Namen sowie einen eigenen
+            // Spillefolk-Ready-Namen akzeptieren.
             if (
                 message.type ===
-                'folkwiki:ready-for-abctransposer-search'
+                    'folkwiki:ready-for-abctransposer-search' ||
+                message.type ===
+                    'spillefolk:ready-for-abctransposer-search'
             ) {
                 this.spillefolkReady = true;
-                this.sendContourToSpillefolk();
+                this.sendSearchToSpillefolk();
                 return;
             }
 
             if (!this.spillefolkRequestId) return;
-            if (message.requestId !== this.spillefolkRequestId) return;
 
-            if (
-                message.type === 'abctransposer:results' &&
-                Array.isArray(message.results)
-            ) {
-                this.spillefolkResults = message.results;
-                this.spillefolkSearchError = '';
+            if (message.requestId !== this.spillefolkRequestId) {
                 return;
             }
 
-            if (message.type === 'abctransposer:error') {
+            const isNameSearch = this.lastSearchType === 'name';
+
+            const expectedResultsType = isNameSearch
+                ? 'spillefolk:name-results'
+                : 'abctransposer:results';
+
+            const expectedErrorType = isNameSearch
+                ? 'spillefolk:name-error'
+                : 'abctransposer:error';
+
+            if (message.type === expectedResultsType) {
+                if (!Array.isArray(message.results)) {
+                    this.spillefolkResults = [];
+                    this.spillefolkSearchError =
+                        'Spillefolk returned an invalid results format';
+                    return;
+                }
+
+                this.spillefolkResults = message.results;
+                this.spillefolkSearchError = '';
+
+                console.log(
+                    '[Akkerboom → Spillefolk] Treffer übernommen:',
+                    {
+                        searchType: this.lastSearchType,
+                        resultCount: this.spillefolkResults.length,
+                    },
+                );
+
+                return;
+            }
+
+            if (message.type === expectedErrorType) {
+                this.spillefolkResults = [];
                 this.spillefolkSearchError =
                     message.error || 'Spillefolk search failed';
             }
@@ -797,31 +844,57 @@ export default {
             );
         },
 
-        sendContourToSpillefolk() {
-            // Für Spillefolk ist hier bisher nur die Kontursuche verbunden.
-            if (this.lastSearchType !== 'contour') return;
+        sendSearchToSpillefolk() {
             if (!this.spillefolkReady) return;
             if (this.spillefolkRequestId) return;
 
-            if (
-                typeof this.lastContour !== 'string' ||
-                !this.lastContour.trim()
-            ) {
+            const isNameSearch = this.lastSearchType === 'name';
+
+            const query = isNameSearch
+                ? this.lastNameQuery
+                : this.lastContour;
+
+            if (typeof query !== 'string' || !query.trim()) {
+                console.warn(
+                    '[Akkerboom → Spillefolk] Keine Anfrage gesendet: Suchwert fehlt.',
+                    {
+                        searchType: this.lastSearchType,
+                        lastNameQuery: this.lastNameQuery,
+                        lastContour: this.lastContour,
+                    },
+                );
                 return;
             }
 
             const frame = this.$refs.spillefolkFrame;
+
             if (!frame || !frame.contentWindow) return;
 
             this.spillefolkRequestId =
                 `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
-            frame.contentWindow.postMessage(
-                {
+            this.spillefolkResults = [];
+            this.spillefolkSearchError = '';
+
+            const message = isNameSearch
+                ? {
+                    type: 'akkerboom:name-search',
+                    requestId: this.spillefolkRequestId,
+                    query: query.trim(),
+                }
+                : {
                     type: 'abctransposer:search',
                     requestId: this.spillefolkRequestId,
-                    contour: this.lastContour.trim(),
-                },
+                    contour: query.trim(),
+                };
+
+            console.log(
+                '[Akkerboom → Spillefolk] Anfrage wird gesendet:',
+                message,
+            );
+
+            frame.contentWindow.postMessage(
+                message,
                 SPILLEFOLK_ORIGIN,
             );
         },
