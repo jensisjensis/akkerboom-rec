@@ -78,7 +78,12 @@
             </section>
 
             <section
-                v-if="folkwikiResults.length || folkwikiSearchError"
+                v-if="
+                    folkwikiResults.length ||
+                    folkwikiSearchError ||
+                    folkwikiNameResults.length ||
+                    folkwikiNameSearchError
+                "
                 class="external-results"
             >
                 <h2 class="my-2">
@@ -93,8 +98,15 @@
                     {{ folkwikiSearchError }}
                 </p>
 
+                <p
+                    v-if="folkwikiNameSearchError"
+                    class="external-error"
+                >
+                    {{ folkwikiNameSearchError }}
+                </p>
+
                 <v-list
-                    v-if="folkwikiResults.length"
+                    v-if="displayedFolkwikiResults.length"
                     class="resultsTable"
                 >
                     <ResultRow
@@ -159,7 +171,7 @@
         <iframe
             v-if="!isEmbedded"
             ref="folkwikiFrame"
-            title="Folkwiki contour search"
+            title="Folkwiki search"
             src="https://jensisjensis.github.io/folkwiki-rec/"
             class="hidden-search-frame"
             tabindex="-1"
@@ -209,8 +221,8 @@ export default {
                 ? store.state.lastNameQuery
                 : '',
 
-            // Keine verschachtelten Such-iframes erzeugen, wenn diese
-            // Anwendung selbst in eine andere Seite eingebettet ist.
+            // Keine zusätzlichen Such-iframes erzeugen, wenn diese App
+            // selbst in eine andere Seite eingebettet ist.
             isEmbedded: window.parent !== window,
 
             // Abctransposer.
@@ -220,13 +232,18 @@ export default {
             transposerRequestId: null,
             folkwikiResultsReady: false,
 
-            // Folkwiki.
+            // Folkwiki-Kontursuche.
             folkwikiResults: [],
             folkwikiSearchError: '',
             folkwikiReady: false,
             folkwikiRequestId: null,
 
-            // Spillefolk.
+            // Folkwiki-Namenssuche.
+            folkwikiNameResults: [],
+            folkwikiNameSearchError: '',
+            folkwikiNameRequestId: null,
+
+            // Spillefolk-Kontursuche.
             spillefolkResults: [],
             spillefolkSearchError: '',
             spillefolkReady: false,
@@ -236,6 +253,10 @@ export default {
 
     computed: {
         displayedResults() {
+            if (this.lastSearchType === 'name') {
+                return this.lastResults;
+            }
+
             return this.lastResults.slice(0, 3);
         },
 
@@ -248,6 +269,10 @@ export default {
         },
 
         displayedFolkwikiResults() {
+            if (this.lastSearchType === 'name') {
+                return this.folkwikiNameResults;
+            }
+
             return this.folkwikiResults.slice(0, 3);
         },
 
@@ -396,7 +421,6 @@ export default {
                 }
             }
 
-            // Bestehender Fallback: setting_id/settingID als Folkwiki-Seiten-ID.
             const folkwikiPageID =
                 result.settingID !== undefined &&
                 result.settingID !== null
@@ -440,7 +464,6 @@ export default {
                 }
             }
 
-            // Derselbe quellenspezifische ID-Fallback wie in Folkwiki.
             const settingID =
                 result.settingID !== undefined &&
                 result.settingID !== null
@@ -474,7 +497,7 @@ export default {
                 ...((result && result.setting) || {}),
             };
 
-            // Ohne Spillefolk-URL darf ResultRow nicht auf die lokale
+            // Ohne Spillefolk-URL nicht auf die lokale
             // Akkerboom-Linkerzeugung für setting.tune_id zurückfallen.
             if (!this.getSpillefolkUrl(result)) {
                 delete setting.tune_id;
@@ -529,7 +552,6 @@ export default {
             const message = event.data;
             if (!message || typeof message !== 'object') return;
 
-            // Bestehende Protokollnamen für Kompatibilität beibehalten.
             if (
                 message.type ===
                 'abctransposer:ready-for-folkwiki-results'
@@ -576,8 +598,8 @@ export default {
         handleFolkwikiMessage(event) {
             const frame = this.$refs.folkwikiFrame;
 
-            // Mehrere Apps teilen dieselbe Origin. Deshalb zusätzlich
-            // immer das konkrete iframe-Fenster prüfen.
+            // Mehrere Apps teilen dieselbe Origin. Deshalb auch
+            // das konkrete iframe-Fenster prüfen.
             if (event.origin !== FOLKWIKI_ORIGIN) return;
             if (!frame || event.source !== frame.contentWindow) return;
 
@@ -589,7 +611,32 @@ export default {
                 'folkwiki:ready-for-abctransposer-search'
             ) {
                 this.folkwikiReady = true;
-                this.sendContourToFolkwiki();
+
+                if (this.lastSearchType === 'name') {
+                    this.sendNameToFolkwiki();
+                } else {
+                    this.sendContourToFolkwiki();
+                }
+
+                return;
+            }
+
+            if (
+                message.requestId === this.folkwikiNameRequestId &&
+                message.type === 'folkwiki:name-results' &&
+                Array.isArray(message.results)
+            ) {
+                this.folkwikiNameResults = message.results;
+                this.folkwikiNameSearchError = '';
+                return;
+            }
+
+            if (
+                message.requestId === this.folkwikiNameRequestId &&
+                message.type === 'folkwiki:name-error'
+            ) {
+                this.folkwikiNameSearchError =
+                    message.error || 'Folkwiki name search failed';
                 return;
             }
 
@@ -607,7 +654,7 @@ export default {
 
             if (message.type === 'abctransposer:error') {
                 this.folkwikiSearchError =
-                    message.error || 'Folkwiki search failed';
+                    message.error || 'Folkwiki contour search failed';
             }
         },
 
@@ -622,7 +669,6 @@ export default {
             const message = event.data;
             if (!message || typeof message !== 'object') return;
 
-            // Spillefolk verwendet das vorhandene Folkwiki-Protokoll.
             if (
                 message.type ===
                 'folkwiki:ready-for-abctransposer-search'
@@ -714,8 +760,35 @@ export default {
             );
         },
 
+        sendNameToFolkwiki() {
+            if (!this.folkwikiReady) return;
+            if (this.folkwikiNameRequestId) return;
+            if (this.lastSearchType !== 'name') return;
+
+            const query = this.lastNameQuery;
+
+            if (typeof query !== 'string' || !query.trim()) {
+                return;
+            }
+
+            const frame = this.$refs.folkwikiFrame;
+            if (!frame || !frame.contentWindow) return;
+
+            this.folkwikiNameRequestId =
+                `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+            frame.contentWindow.postMessage(
+                {
+                    type: 'akkerboom:name-search',
+                    requestId: this.folkwikiNameRequestId,
+                    query: query.trim(),
+                },
+                FOLKWIKI_ORIGIN,
+            );
+        },
+
         sendContourToFolkwiki() {
-            // Für Folkwiki ist hier bisher nur die Kontursuche verbunden.
+            // Folkwiki-Kontursuche nur bei einer Kontursuche starten.
             if (this.lastSearchType !== 'contour') return;
             if (!this.folkwikiReady) return;
             if (this.folkwikiRequestId) return;
@@ -744,7 +817,7 @@ export default {
         },
 
         sendContourToSpillefolk() {
-            // Für Spillefolk ist hier bisher nur die Kontursuche verbunden.
+            // Spillefolk-Kontursuche nur bei einer Kontursuche starten.
             if (this.lastSearchType !== 'contour') return;
             if (!this.spillefolkReady) return;
             if (this.spillefolkRequestId) return;
