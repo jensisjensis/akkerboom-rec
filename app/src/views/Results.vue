@@ -318,6 +318,11 @@ export default {
     },
 
     methods: {
+        isIndexNumberQuery(query) {
+            return typeof query === 'string' &&
+                /^[A-Z]+-?\d+$/i.test(query.trim());
+        },
+
         getSettingID(result) {
             const setting =
                 result && result.setting
@@ -758,6 +763,13 @@ export default {
         },
 
         sendSearchToTransposer() {
+            if (
+                this.lastSearchType === 'name' &&
+                this.isIndexNumberQuery(this.lastNameQuery)
+            ) {
+                return;
+            }
+
             if (!this.transposerReady) return;
             if (this.transposerRequestId) return;
 
@@ -796,6 +808,13 @@ export default {
         },
 
         sendSearchToFolkwiki() {
+            if (
+                this.lastSearchType === 'name' &&
+                this.isIndexNumberQuery(this.lastNameQuery)
+            ) {
+                return;
+            }
+
             if (!this.folkwikiReady) return;
             if (this.folkwikiRequestId) return;
 
@@ -847,6 +866,13 @@ export default {
         },
 
         sendSearchToSpillefolk() {
+            if (
+                this.lastSearchType === 'name' &&
+                this.isIndexNumberQuery(this.lastNameQuery)
+            ) {
+                return;
+            }
+
             if (!this.spillefolkReady) return;
             if (this.spillefolkRequestId) return;
 
