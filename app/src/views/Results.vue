@@ -236,7 +236,9 @@ export default {
 
     computed: {
         displayedResults() {
-            return this.lastResults.slice(0, 3);
+            return this.lastSearchType === 'name'
+                ? this.lastResults
+                : this.lastResults.slice(0, 3);
         },
 
         displayedExternalResults() {
