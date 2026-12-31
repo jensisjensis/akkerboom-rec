@@ -119,18 +119,33 @@ function escapeRegExp(value) {
 /**
  * Vergleicht einen Suchbegriff mit einem Namensfeld.
  *
- * Kennungen wie A1 und A-1 gelten als gleich. Die Kennung muss
+ * Bei einem einzelnen Buchstaben wird nur nach einer passenden
+ * Kennung am Anfang des Namens gesucht: A-1, A1, A-12 usw.
+ *
+ * Kennungen wie A1 und A-1 gelten als gleich. Eine Kennung muss
  * vollständig abgegrenzt sein, damit A-1 nicht A-10 oder A-11 trifft.
  * Andere Suchbegriffe werden als Teilstring im Namen gesucht.
  */
 function matchesNameField(name, query) {
-    const normalizedName = normalizeNameSearch(name);
+    const normalizedName = normalizeNameSearch(name).trim();
     const normalizedQuery = normalizeNameSearch(query).trim();
 
     if (!normalizedName || !normalizedQuery) {
         return false;
     }
 
+    // Ein einzelner Buchstabe sucht nur Kennungen am Namensanfang,
+    // nicht beliebige Vorkommen dieses Buchstabens im Titel.
+    if (/^[a-z]$/.test(normalizedQuery)) {
+        const letter = escapeRegExp(normalizedQuery);
+        const indexPattern = new RegExp(
+            `^${letter}-?\\d+(?=$|[^a-z0-9])`,
+        );
+
+        return indexPattern.test(normalizedName);
+    }
+
+    // Indexsuche: A-1 und A1 gelten als gleich.
     const codeMatch = normalizedQuery.match(/^([a-z]+)-?(\d+)$/);
 
     if (codeMatch) {
@@ -145,6 +160,27 @@ function matchesNameField(name, query) {
     }
 
     return normalizedName.includes(normalizedQuery);
+}
+
+/**
+ * Gibt die Nummer aus einer am Anfang stehenden Kennung zurück,
+ * zum Beispiel 12 aus "A-12 Titel".
+ */
+function getLeadingIndexNumber(name, letter) {
+    const normalizedName = normalizeNameSearch(name).trim();
+    const normalizedLetter = normalizeNameSearch(letter).trim();
+
+    if (!/^[a-z]$/.test(normalizedLetter)) {
+        return null;
+    }
+
+    const escapedLetter = escapeRegExp(normalizedLetter);
+    const pattern = new RegExp(
+        `^${escapedLetter}-?(\\d+)(?=$|[^a-z0-9])`,
+    );
+    const match = normalizedName.match(pattern);
+
+    return match ? Number(match[1]) : null;
 }
 
 function getResultNames(result) {
@@ -459,6 +495,32 @@ export default {
                         };
                     });
 
+                if (/^[a-z]$/i.test(request.query)) {
+                    results.sort((a, b) => {
+                        const aNames = getResultNames(a);
+                        const bNames = getResultNames(b);
+                        const aNumber = aNames
+                            .map((name) =>
+                                getLeadingIndexNumber(
+                                    name,
+                                    request.query,
+                                ),
+                            )
+                            .find((number) => number !== null);
+                        const bNumber = bNames
+                            .map((name) =>
+                                getLeadingIndexNumber(
+                                    name,
+                                    request.query,
+                                ),
+                            )
+                            .find((number) => number !== null);
+
+                        return (aNumber ?? Infinity) -
+                            (bNumber ?? Infinity);
+                    });
+                }
+
                 window.parent.postMessage(
                     {
                         type: 'akkerboom:name-results',
@@ -569,6 +631,22 @@ export default {
                 const exactNameResults = allResults.filter((result) =>
                     matchesNameField(this.getResultName(result), query),
                 );
+
+                if (/^[a-z]$/i.test(query)) {
+                    exactNameResults.sort((a, b) => {
+                        const aNumber = getLeadingIndexNumber(
+                            this.getResultName(a),
+                            query,
+                        );
+                        const bNumber = getLeadingIndexNumber(
+                            this.getResultName(b),
+                            query,
+                        );
+
+                        return (aNumber ?? Infinity) -
+                            (bNumber ?? Infinity);
+                    });
+                }
 
                 store.state.lastSearchType = 'name';
                 store.state.lastNameQuery = query;
