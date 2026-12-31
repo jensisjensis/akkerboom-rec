@@ -554,9 +554,9 @@ export default {
         async nameQuery() {
             const query = this.textQuery.trim();
 
-            if (query.length < 2) {
+            if (!query) {
                 this.snackbar = true;
-                this.snackbarText = 'The search query is too short';
+                this.snackbarText = 'Please enter a search term';
                 return;
             }
 
