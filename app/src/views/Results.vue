@@ -44,7 +44,10 @@
             </template>
 
             <section
-                v-if="externalResults.length || externalSearchError"
+                v-if="
+                    !shouldSkipExternalNameSearch() &&
+                    (externalResults.length || externalSearchError)
+                "
                 class="external-results"
             >
                 <h2 class="my-2">
@@ -78,7 +81,10 @@
             </section>
 
             <section
-                v-if="folkwikiResults.length || folkwikiSearchError"
+                v-if="
+                    !shouldSkipExternalNameSearch() &&
+                    (folkwikiResults.length || folkwikiSearchError)
+                "
                 class="external-results"
             >
                 <h2 class="my-2">
@@ -112,7 +118,10 @@
             </section>
 
             <section
-                v-if="spillefolkResults.length || spillefolkSearchError"
+                v-if="
+                    !shouldSkipExternalNameSearch() &&
+                    (spillefolkResults.length || spillefolkSearchError)
+                "
                 class="external-results"
             >
                 <h2 class="my-2">
@@ -236,6 +245,49 @@ export default {
 
     computed: {
         displayedResults() {
+            if (
+                this.lastSearchType === 'name' &&
+                this.isSingleLetterNameQuery(this.lastNameQuery)
+            ) {
+                const letter = this.lastNameQuery.trim();
+
+                return this.lastResults
+                    .map((result, originalIndex) => ({
+                        result,
+                        originalIndex,
+                        indexNumber: this.getResultIndexNumber(
+                            result,
+                            letter,
+                        ),
+                    }))
+                    .sort((a, b) => {
+                        if (
+                            a.indexNumber === null &&
+                            b.indexNumber !== null
+                        ) {
+                            return 1;
+                        }
+
+                        if (
+                            a.indexNumber !== null &&
+                            b.indexNumber === null
+                        ) {
+                            return -1;
+                        }
+
+                        if (
+                            a.indexNumber !== null &&
+                            b.indexNumber !== null &&
+                            a.indexNumber !== b.indexNumber
+                        ) {
+                            return a.indexNumber - b.indexNumber;
+                        }
+
+                        return a.originalIndex - b.originalIndex;
+                    })
+                    .map((item) => item.result);
+            }
+
             return this.lastSearchType === 'name'
                 ? this.lastResults
                 : this.lastResults.slice(0, 3);
@@ -321,6 +373,79 @@ export default {
         isIndexNumberQuery(query) {
             return typeof query === 'string' &&
                 /^[A-Z]+-?\d+$/i.test(query.trim());
+        },
+
+        isSingleLetterNameQuery(query) {
+            return typeof query === 'string' &&
+                /^[A-Z]$/i.test(query.trim());
+        },
+
+        shouldSkipExternalNameSearch() {
+            return this.lastSearchType === 'name' &&
+                (
+                    this.isIndexNumberQuery(this.lastNameQuery) ||
+                    this.isSingleLetterNameQuery(this.lastNameQuery)
+                );
+        },
+
+        getResultIndexNumber(result, letter) {
+            const setting = result && result.setting
+                ? result.setting
+                : {};
+
+            const aliases = result && Array.isArray(result.aliases)
+                ? result.aliases
+                : [];
+
+            const candidates = [
+                result && result.display_name,
+                result && result.displayName,
+                ...aliases,
+            ];
+
+            const escapedLetter = letter.replace(
+                /[.*+?^${}()|[\]\\]/g,
+                '\\$&',
+            );
+            const pattern = new RegExp(
+                `^\\s*${escapedLetter}\\s*-?\\s*(\\d+)(?=$|\\D)`,
+                'i',
+            );
+
+            for (const candidate of candidates) {
+                if (candidate === undefined || candidate === null) {
+                    continue;
+                }
+
+                const match = String(candidate).match(pattern);
+
+                if (match) {
+                    return Number(match[1]);
+                }
+            }
+
+            const settingIndexes = [
+                setting.index,
+                setting.settuneindex,
+            ];
+
+            for (const index of settingIndexes) {
+                if (
+                    typeof index === 'number' &&
+                    Number.isFinite(index)
+                ) {
+                    return index;
+                }
+
+                if (
+                    typeof index === 'string' &&
+                    /^\s*\d+\s*$/.test(index)
+                ) {
+                    return Number(index.trim());
+                }
+            }
+
+            return null;
         },
 
         getSettingID(result) {
@@ -763,10 +888,7 @@ export default {
         },
 
         sendSearchToTransposer() {
-            if (
-                this.lastSearchType === 'name' &&
-                this.isIndexNumberQuery(this.lastNameQuery)
-            ) {
+            if (this.shouldSkipExternalNameSearch()) {
                 return;
             }
 
@@ -808,10 +930,7 @@ export default {
         },
 
         sendSearchToFolkwiki() {
-            if (
-                this.lastSearchType === 'name' &&
-                this.isIndexNumberQuery(this.lastNameQuery)
-            ) {
+            if (this.shouldSkipExternalNameSearch()) {
                 return;
             }
 
@@ -866,10 +985,7 @@ export default {
         },
 
         sendSearchToSpillefolk() {
-            if (
-                this.lastSearchType === 'name' &&
-                this.isIndexNumberQuery(this.lastNameQuery)
-            ) {
+            if (this.shouldSkipExternalNameSearch()) {
                 return;
             }
 
