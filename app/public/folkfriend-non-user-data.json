@@ -666,11 +666,11 @@
       "contour": "xxxxxvxyAAAyxxvvttxxssxxqqqsttvvxxxxxvxyAAAyxxvvttxxssxxqqqqqqssssxvtsqstqssssttttvvvvxxxxxxssssxvtsqstqssssttxxssxxqqqstvxyAAAzAAxxvvvvAyxvttttvvvvxxxvtvxyAAAzAAxxvvvvAyxvttxxssxxqqqstvxyAAAzAAxxvvvvAyxvttttvvvvxxxvtvxyAAAzAAxxvvvvAyxvttxxssxxCCCCCCCC"
     },
     "Lummerlandlied_U2.pdf": {
-      "tune_id": "fehlt-195-u-2",
-      "meter": "3/4",
-      "mode": "Dmaj",
+      "tune_id": "u-2-das-lummerlandlied-eine-insel-mit-zwei-bergen",
+      "meter": "4/4",
+      "mode": "Gmaj",
       "dance": "",
-      "contour": "AEHHHFECAAAECAzzzFECAAAvAEHHHFECAAAECAzzzFECAAAAvvxxAAzxvvEECAzzFFECAAEEvvxxAAzxvvEECAzzFFECAAAAtxAAAyxvtttxvtsssyxvtttotxAAAyxvtttxvtsssyxvttttooqqttsqooxxvtssyyxvttxxooqqttsqooxxvtssyyxvtttt"
+      "contour": "xxvvtooooovtsooooovtsoooooqststxAAxvtooooovtsooooovtsoooooqsttttttyxvqmxvqxvtoxvtovtsqoqstvsttuuvvxvtooooovtsooooovtsoooooqststxAAxvtooooovtsooooovtsoooooqsttttttyxvqmxvqxvtoxvtovtsqoqstvstttttttt"
     },
     "Hej tomtegubbar.pdf": {
       "tune_id": "w-2-hej-tomtegubbar",
@@ -1549,9 +1549,6 @@
     }
   },
   "aliases": {
-    "fehlt-195-u-2": [
-      "FEHLT-195 U-2"
-    ],
     "a-1-malungs-brudmarsch": [
       "A-1 Malungs brudmarsch"
     ],
@@ -2138,6 +2135,9 @@
     ],
     "u-1-ukrainische-nationalhymne-shche-ne-vmerla-ukraina": [
       "U-1 Ukrainische Nationalhymne (Shche ne vmerla Ukraina)"
+    ],
+    "u-2-das-lummerlandlied-eine-insel-mit-zwei-bergen": [
+      "U-2 Das Lummerlandlied (Eine Insel mit zwei Bergen)"
     ],
     "w-2-hej-tomtegubbar": [
       "W-2 Hej tomtegubbar"

@@ -189,7 +189,6 @@ impl QueryEngine {
                 let top_scores: NameQueryResults = scored_names
                     .iter()
                     .filter(|t| tune_ids_in_results.insert(t.tune_id.clone()))
-                    .take(20)
                     .map(|t| {
                         let tune_aliases = tune_index.aliases.get(&t.tune_id).unwrap();
 
